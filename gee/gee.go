@@ -3,6 +3,7 @@ package gee
 import (
 	"log"
 	"net/http"
+	"strings"
 )
 
 // HandlerFunc defines the request handler used by gee
@@ -30,6 +31,10 @@ func New() *Engine {
 	engine.RouterGroup = &RouterGroup{engine: engine}
 	engine.groups = []*RouterGroup{engine.RouterGroup}
 	return engine
+}
+
+func (group *RouterGroup) Use(midderwares ...HandlerFunc) {
+	group.middlewares = append(group.middlewares, midderwares...)
 }
 
 func (group *RouterGroup) Group(prefix string) *RouterGroup {
@@ -65,7 +70,13 @@ func (group *RouterGroup) Run(addr string) (err error) {
 	return http.ListenAndServe(addr, group.engine)
 }
 
-func (group *RouterGroup) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+func (engine *Engine) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	var middlewares []HandlerFunc
+	for _, group := range engine.groups {
+		if strings.HasPrefix(req.URL.Path, group.prefix) {
+			middlewares = append(middlewares, group.middlewares...)
+		}
+	}
 	c := newContext(w, req)
-	group.engine.router.handle(c)
+	engine.router.handle(c)
 }
